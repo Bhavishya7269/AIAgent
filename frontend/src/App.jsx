@@ -48,7 +48,7 @@ export default function App() {
 
     controller.signal.addEventListener("abort", close, { once: true });
     try {
-      const { data } = await api.post("/api/research", { topic }, { signal: controller.signal, timeout: 15000 });
+      const { data } = await api.post("/api/research", { topic }, { signal: controller.signal, timeout: 60000 });
       if (controller.signal.aborted) return;
       setMode(data.mode);
       source = new EventSource(`${API_BASE_URL}/api/research/${data.job_id}/stream`);

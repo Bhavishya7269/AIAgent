@@ -17,14 +17,21 @@ from pydantic import BaseModel, Field
 
 load_dotenv(Path(__file__).with_name(".env"))
 
+def build_cors_settings() -> dict:
+    """Build normalized CORS options from environment variables."""
+    raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+    allow_origins = [origin.strip().rstrip("/") for origin in raw_origins if origin.strip()]
+    allow_origin_regex = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip() or None
+    return {
+        "allow_origins": allow_origins,
+        "allow_origin_regex": allow_origin_regex,
+        "allow_methods": ["GET", "POST"],
+        "allow_headers": ["*"],
+    }
+
+
 app = FastAPI(title="AI Research Assistant")
-origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[origin.strip() for origin in origins if origin.strip()],
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
+app.add_middleware(CORSMiddleware, **build_cors_settings())
 
 REPORT_TTL = 600
 MAX_ACTIVE = 8
@@ -166,7 +173,7 @@ async def home():
     return RedirectResponse("/docs")
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}
 

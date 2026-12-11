@@ -42,6 +42,7 @@ class ResearchAPITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_health_docs_and_input(self):
         self.assertEqual((await self.client.get("/health")).json(), {"status": "ok"})
+        self.assertEqual((await self.client.head("/health")).status_code, 200)
         self.assertEqual((await self.client.get("/")).headers["location"], "/docs")
         self.assertEqual((await self.client.get("/docs")).status_code, 200)
         for topic, status in (("   ", 400), ("x" * 301, 422)):
@@ -96,3 +97,24 @@ class ResearchAPITests(unittest.IsolatedAsyncioTestCase):
         main.jobs.update({str(n): main.Job() for n in range(main.MAX_ACTIVE)})
         response = await self.client.post("/api/research", json={"topic": "Another topic"})
         self.assertEqual(response.status_code, 429)
+
+    async def test_cors_settings_normalization_and_regex(self):
+        env = {
+            "ALLOWED_ORIGINS": " https://example.com/ , http://localhost:5173 ",
+            "ALLOWED_ORIGIN_REGEX": r"^https://ai-research-assistant.*\.onrender\.com$",
+        }
+        with patch.dict(os.environ, env):
+            settings = main.build_cors_settings()
+        self.assertEqual(settings["allow_origins"], ["https://example.com", "http://localhost:5173"])
+        self.assertEqual(settings["allow_origin_regex"], r"^https://ai-research-assistant.*\.onrender\.com$")
+
+        test_app = main.FastAPI()
+        test_app.add_middleware(main.CORSMiddleware, **settings)
+        test_app.add_api_route("/health", main.health, methods=["GET", "HEAD"])
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=test_app), base_url="http://test"
+        ) as client:
+            allowed = await client.get("/health", headers={"Origin": "https://ai-research-assistant-12ab.onrender.com"})
+            self.assertEqual(allowed.headers.get("access-control-allow-origin"), "https://ai-research-assistant-12ab.onrender.com")
+            blocked = await client.get("/health", headers={"Origin": "https://untrusted.example.com"})
+            self.assertIsNone(blocked.headers.get("access-control-allow-origin"))

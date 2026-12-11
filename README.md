@@ -39,7 +39,8 @@ Copy `backend/.env.example` to `backend/.env`, set `OPENROUTER_API_KEY`, and res
 | `OPENROUTER_API_KEY` | Backend | Enables live generation. |
 | `OPENROUTER_MODEL` | Backend | Model ID. Defaults to `openrouter/free`. |
 | `ALLOWED_ORIGINS` | Backend | Comma-separated frontend origins. Defaults to localhost and 127.0.0.1 on port 5173. |
-| `VITE_API_URL` | Frontend | Backend URL. Defaults to `http://localhost:8000`. Set before building or starting Vite. |
+| `ALLOWED_ORIGIN_REGEX` | Backend | Optional regex for allowed frontend origins (used by `render.yaml`). |
+| `VITE_API_URL` | Frontend | Backend URL. Defaults to `http://localhost:8000` (see `frontend/.env.example`). Set before building or starting Vite. |
 
 ## Verify changes
 
@@ -47,6 +48,20 @@ With the backend environment active, run `python -m unittest discover -s backend
 
 ## Deployment
 
+### Deploy on Render (Blueprint)
+
+This repository includes a root `render.yaml` Blueprint that provisions both services:
+
+1. **`ai-research-assistant-api`** — Python web service (`rootDir: backend`) with health check at `/health`.
+2. **`ai-research-assistant`** — Static site (`rootDir: frontend`) wired to the backend's public `RENDER_EXTERNAL_URL` via `VITE_API_URL`.
+
+In the Render Dashboard, choose **New + -> Blueprint**, connect this repository, and apply `render.yaml`:
+- Leave `OPENROUTER_API_KEY` blank to run in demo mode, or add your key for live reports.
+- If you attach a custom domain to the static site or rename the service, add its origin to `ALLOWED_ORIGINS` on the backend service.
+- Free-tier web services sleep after inactivity; the frontend allows up to 60 seconds for the initial request to wake the backend.
+
+### Manual deployment
+
 Serve the contents of `frontend/dist` after running `npm ci && npm run build` in the frontend directory. Set `VITE_API_URL` to the public backend URL before building. Set `ALLOWED_ORIGINS` to the deployed frontend origin.
 
-Start the backend from `backend` with `python -m uvicorn main:app --host 0.0.0.0 --port "$PORT"`. Use one worker because active jobs and replayable events live in process memory. A restart clears them. The server accepts eight concurrent jobs, and keeps completed runs available for reconnection for up to ten minutes, subject to a 100-job capacity.
+Start the backend from `backend` with `python -m uvicorn main:app --host 0.0.0.0 --port "$PORT" --proxy-headers --forwarded-allow-ips=*`. Use one worker because active jobs and replayable events live in process memory. A restart clears them. The server accepts eight concurrent jobs, and keeps completed runs available for reconnection for up to ten minutes, subject to a 100-job capacity.
