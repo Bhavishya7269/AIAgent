@@ -44,6 +44,7 @@ class ResearchAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/health")).json(), {"status": "ok"})
         self.assertEqual((await self.client.head("/health")).status_code, 200)
         self.assertEqual((await self.client.get("/")).headers["location"], "/docs")
+        self.assertEqual((await self.client.head("/")).status_code, 307)
         self.assertEqual((await self.client.get("/docs")).status_code, 200)
         for topic, status in (("   ", 400), ("x" * 301, 422)):
             response = await self.client.post("/api/research", json={"topic": topic})

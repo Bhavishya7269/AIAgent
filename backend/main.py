@@ -168,7 +168,7 @@ def prune_jobs() -> None:
             del jobs[job_id]
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 async def home():
     return RedirectResponse("/docs")
 
@@ -224,3 +224,15 @@ async def stream_research(job_id: str, last_event_id: int = Header(default=0, ge
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers={
         "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
     })
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "8000")),
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
