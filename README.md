@@ -1,82 +1,52 @@
 # AI Research Assistant
 
-A full-stack research assistant built with FastAPI and React. Submit a topic and watch a three-step agent pipeline (Researcher, Analyst, and Writer) run in real time over Server-Sent Events (SSE). The final report is rendered as Markdown.
+Enter a topic, follow the researcher, analyst and writer, and download the finished report as Markdown. The React interface connects to a FastAPI backend over Server-Sent Events.
 
-The app runs in demo mode without an API key. Set an OpenRouter key to generate responses with a live model.
-
-## Features
-
-- Real-time agent status updates over SSE
-- Markdown research report output
-- Demo mode that works without external API credentials
-- Optional OpenRouter integration
-- Configurable backend URL and CORS origins
-
-## Project layout
-
-```text
-backend/
-  main.py              FastAPI app and agent pipeline
-  requirements.txt     Python dependencies
-  .env.example         Backend environment template
-frontend/
-  src/                 React application and components
-  package.json         Frontend scripts and dependencies
-  vite.config.js       Vite configuration
-```
+Demo mode runs locally and produces a sample research outline. Set an OpenRouter key to generate a model-written brief with findings, uncertainties and next steps. Live mode uses the model’s knowledge and the outputs of the preceding agents. Verify factual claims against primary sources before using a report.
 
 ## Run locally
 
-Requirements: Python 3.10+ and Node.js 20.19+ or 22.12+.
+Use Python 3.11+ and a Node.js version supported by the frontend build (20.19+ on the 20.x line, or 22.12+). Run each block in a separate terminal, starting from the repository root.
 
 ### Backend
 
 ```bash
 cd backend
 python -m venv .venv
-# macOS/Linux:
 source .venv/bin/activate
-# Windows PowerShell:
-# .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --reload --port 8000
 ```
 
-Optionally copy `.env.example` to `.env` in the `backend` directory and add your OpenRouter key. Without it, the app uses demo responses.
-
-```bash
-uvicorn main:app --reload --port 8000
-```
-
-The backend health endpoint is available at `http://localhost:8000/health`.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The backend opens the interactive API documentation at [localhost:8000](http://localhost:8000). The [health endpoint](http://localhost:8000/health) returns `{"status":"ok"}`.
 
 ### Frontend
 
-In a second terminal:
-
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. By default, the frontend connects to `http://localhost:8000`. To use a different backend URL, set `VITE_API_URL` in `frontend/.env.local` (for example, `VITE_API_URL=https://your-api.example.com`).
+Open [localhost:5173](http://localhost:5173). Enter a topic of up to 300 characters and select **Generate report**. Select **Download .md** to save the result. A brief connection interruption resumes from the last received update while the page remains open.
 
-## Environment variables
+### Enable live reports
 
-| Variable | Used by | Purpose | Default |
-| --- | --- | --- | --- |
-| `OPENROUTER_API_KEY` | Backend | Enables live model responses | Demo mode when unset |
-| `ALLOWED_ORIGINS` | Backend | Comma-separated allowed browser origins | Local Vite origins |
-| `VITE_API_URL` | Frontend | Backend base URL, without a trailing slash | `http://localhost:8000` |
+Copy `backend/.env.example` to `backend/.env`, set `OPENROUTER_API_KEY`, and restart the backend. Leave the key empty for demo mode. Keep credentials in the backend environment.
 
-Keep real credentials in local environment files or deployment settings. Do not commit them.
+| Variable | Where to set it | Purpose |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | Backend | Enables live generation. |
+| `OPENROUTER_MODEL` | Backend | Model ID. Defaults to `openrouter/free`. |
+| `ALLOWED_ORIGINS` | Backend | Comma-separated frontend origins. Defaults to localhost and 127.0.0.1 on port 5173. |
+| `VITE_API_URL` | Frontend | Backend URL. Defaults to `http://localhost:8000`. Set before building or starting Vite. |
+
+## Verify changes
+
+With the backend environment active, run `python -m unittest discover -s backend` from the repository root. Tests exercise demo mode, a simulated provider, failed requests and stream replay. From `frontend`, run `npm run lint` and `npm run build`.
 
 ## Deployment
 
-The frontend and backend can be deployed as separate services. Build the frontend with `npm run build` from `frontend` and serve its `dist` directory. Run the backend from `backend` with:
+Serve the contents of `frontend/dist` after running `npm ci && npm run build` in the frontend directory. Set `VITE_API_URL` to the public backend URL before building. Set `ALLOWED_ORIGINS` to the deployed frontend origin.
 
-```bash
-uvicorn main:app --host 0.0.0.0 --port $PORT
-```
-
-Configure `VITE_API_URL` to the deployed backend URL and `ALLOWED_ORIGINS` to the deployed frontend origin. Add `OPENROUTER_API_KEY` to the backend environment only if live model responses are needed. The backend exposes `GET /health` for health checks.
+Start the backend from `backend` with `python -m uvicorn main:app --host 0.0.0.0 --port "$PORT"`. Use one worker because active jobs and replayable events live in process memory. A restart clears them. The server accepts eight concurrent jobs, and keeps completed runs available for reconnection for up to ten minutes, subject to a 100-job capacity.

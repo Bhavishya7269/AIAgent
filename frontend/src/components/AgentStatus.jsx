@@ -1,19 +1,28 @@
-import { FaCheckCircle, FaClock, FaSpinner } from "react-icons/fa";
+import { FaCheck, FaCircleNotch, FaMinus, FaTimes } from "react-icons/fa";
 
-export default function AgentStatus({ agents }) {
+const statuses = {
+  pending: ["Waiting", FaMinus],
+  running: ["Running", FaCircleNotch],
+  done: ["Done", FaCheck],
+  failed: ["Failed", FaTimes],
+  stopped: ["Stopped", FaMinus],
+  skipped: ["Skipped", FaMinus],
+};
+
+export default function AgentStatus({ agents, phase }) {
   return (
-    <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
-      <h2 className="font-semibold text-slate-900">Agent Progress</h2>
-      {agents.map((a) => (
-        <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200">
-          <span className="text-sm font-medium text-slate-800">{a.name}</span>
-          <span className="flex items-center gap-1.5 text-xs font-medium">
-            {a.status === "running" && <><FaSpinner className="animate-spin text-indigo-600" /> Running</>}
-            {a.status === "done" && <><FaCheckCircle className="text-emerald-600" /> Done</>}
-            {a.status === "pending" && <><FaClock className="text-slate-400" /> Waiting</>}
-          </span>
-        </div>
-      ))}
-    </div>
+    <section className="panel progress" aria-labelledby="progress-title">
+      <h2 id="progress-title">Agent progress</h2>
+      <ol aria-live="polite">{agents.map((agent) => {
+        let state = agent.status;
+        if (phase === "failed" && state === "running") state = "stopped";
+        if (phase === "failed" && state === "pending") state = "skipped";
+        const [label, Icon] = statuses[state] || statuses.pending;
+        return <li key={agent.id} className={state}>
+          <span className="marker"><Icon aria-hidden="true" /></span>
+          <span>{agent.name}</span><span className="state">{label}</span>
+        </li>;
+      })}</ol>
+    </section>
   );
 }
